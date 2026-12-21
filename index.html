@@ -1,0 +1,803 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>关联交易管理 - 发票模块（线下开票/无需开票/取消合并 原型）</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', sans-serif;
+      font-size: 13px; color: #333; background: #f0f2f5;
+      display: flex; height: 100vh; overflow: hidden;
+    }
+    .sidebar {
+      width: 210px; background: #001529; color: #fff; height: 100vh;
+      overflow-y: auto; flex-shrink: 0;
+    }
+    .sidebar-logo {
+      padding: 14px 16px; font-size: 14px; font-weight: bold;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+    }
+    .menu-parent {
+      padding: 10px 16px; color: rgba(255,255,255,.65); font-size: 13px;
+      display: flex; align-items: center;
+    }
+    .menu-parent .arrow { margin-left: auto; font-size: 10px; }
+    .menu-sub .menu-item {
+      padding: 9px 16px 9px 36px; color: rgba(255,255,255,.55); font-size: 12px; cursor: pointer;
+    }
+    .menu-sub .menu-item.active { background: #1677ff; color: #fff; }
+    .main { flex: 1; display: flex; flex-direction: column; min-width: 0; overflow: hidden; }
+    .topbar {
+      background: #fff; border-bottom: 1px solid #e6e6e6; height: 46px;
+      padding: 0 16px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0;
+    }
+    .tab-item {
+      height: 100%; padding: 0 14px; display: inline-flex; align-items: center;
+      border-bottom: 2px solid #1677ff; color: #1677ff; font-size: 13px;
+    }
+    .user-badge { background: #1677ff; color: #fff; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
+    .content { flex: 1; overflow: hidden; padding: 14px 16px; display: flex; flex-direction: column; }
+    .proto-banner {
+      background: linear-gradient(90deg, #e6f4ff, #f0f5ff);
+      border: 1px solid #91caff; border-radius: 4px; padding: 8px 12px; margin-bottom: 10px;
+      font-size: 12px; color: #0958d9; flex-shrink: 0; line-height: 1.6;
+    }
+    .proto-banner strong { color: #003eb3; }
+    .scene-bar {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; flex-shrink: 0;
+    }
+    .scene-chip {
+      border: 1px solid #d9d9d9; background: #fff; border-radius: 12px;
+      padding: 2px 10px; font-size: 12px; cursor: pointer; color: #595959;
+    }
+    .scene-chip:hover, .scene-chip.on { border-color: #1677ff; color: #1677ff; background: #e6f4ff; }
+    .filter-card {
+      background: #fff; border: 1px solid #e6e6e6; border-radius: 4px;
+      padding: 12px 16px 8px; margin-bottom: 10px; flex-shrink: 0;
+    }
+    .filter-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px 8px; }
+    .filter-item input, .filter-item select {
+      width: 100%; height: 28px; border: 1px solid #d9d9d9; border-radius: 2px;
+      padding: 0 8px; font-size: 12px; outline: none; background: #fff;
+    }
+    .filter-footer { display: flex; gap: 8px; padding-top: 8px; }
+    .btn {
+      height: 28px; padding: 0 14px; border-radius: 2px; border: 1px solid transparent;
+      cursor: pointer; font-size: 12px; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .btn-primary { background: #1677ff; color: #fff; border-color: #1677ff; }
+    .btn-primary:hover { background: #4096ff; }
+    .btn-default { background: #fff; color: #333; border-color: #d9d9d9; }
+    .btn-default:hover { border-color: #4096ff; color: #4096ff; }
+    .btn-link { background: none; border: none; color: #1677ff; cursor: pointer; font-size: 12px; padding: 0 4px; }
+    .btn-link:hover { color: #4096ff; }
+    .btn-link.danger { color: #ff4d4f; }
+    .btn-link:disabled { color: #bfbfbf; cursor: not-allowed; }
+    .toolbar { display: flex; gap: 8px; margin-bottom: 8px; flex-shrink: 0; flex-wrap: wrap; align-items: center; }
+    .toolbar .hint { margin-left: auto; color: #8c8c8c; font-size: 12px; }
+    .table-wrap {
+      background: #fff; border: 1px solid #e6e6e6; border-radius: 4px;
+      overflow: hidden; flex: 1; display: flex; flex-direction: column; min-height: 0;
+    }
+    .table-scroll { overflow: auto; flex: 1; }
+    table { border-collapse: separate; border-spacing: 0; font-size: 12px; white-space: nowrap; min-width: 100%; }
+    thead th {
+      background: #fafafa; padding: 9px 10px; text-align: left; font-weight: 500;
+      border-bottom: 1px solid #e6e6e6; position: sticky; top: 0; z-index: 2;
+    }
+    tbody td {
+      padding: 8px 10px; border-bottom: 1px solid #f0f0f0; color: #444; background: #fff; vertical-align: middle;
+    }
+    tbody tr:hover td { background: #e8f4ff; }
+    tbody tr.selected td { background: #bae0ff; }
+    .sticky-right {
+      position: sticky; right: 0; z-index: 3; background: #fff;
+      box-shadow: -4px 0 8px rgba(0,0,0,.06);
+    }
+    thead th.sticky-right { background: #fafafa; z-index: 4; }
+    tbody tr:hover td.sticky-right { background: #e8f4ff; }
+    .tag {
+      display: inline-block; padding: 1px 8px; border-radius: 2px; font-size: 12px; line-height: 20px; border: 1px solid transparent;
+    }
+    .tag-pending { background: #fff7e6; color: #d46b08; border-color: #ffd591; }
+    .tag-processing { background: #e6f4ff; color: #1677ff; border-color: #91caff; }
+    .tag-success { background: #f6ffed; color: #389e0d; border-color: #b7eb8f; }
+    .tag-fail { background: #fff2f0; color: #cf1322; border-color: #ffccc7; }
+    .tag-merged { background: #f5f5f5; color: #8c8c8c; border-color: #d9d9d9; }
+    .tag-noneed { background: #f9f0ff; color: #722ed1; border-color: #d3adf7; }
+    .tag-nosys { background: #e6fffb; color: #08979c; border-color: #87e8de; }
+    .tag-cancel { background: #fff1f0; color: #a8071a; border-color: #ffa39e; }
+    .tag-gray { background: #fafafa; color: #8c8c8c; border-color: #d9d9d9; }
+    .amount { font-variant-numeric: tabular-nums; font-family: Menlo, Consolas, monospace; }
+    .amount.neg { color: #cf1322; }
+    .mono { font-family: Menlo, Consolas, monospace; color: #1677ff; cursor: pointer; }
+    .scene-tip { color: #8c8c8c; font-size: 11px; max-width: 180px; white-space: normal; line-height: 1.4; }
+    .pagination {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 10px 14px; border-top: 1px solid #f0f0f0; font-size: 12px; color: #666; flex-shrink: 0;
+    }
+    .mask {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,.45);
+      z-index: 100; align-items: center; justify-content: center; padding: 24px;
+    }
+    .mask.show { display: flex; }
+    .modal {
+      width: min(520px, 100%); background: #fff; border-radius: 8px;
+      box-shadow: 0 8px 28px rgba(0,0,0,.18); display: flex; flex-direction: column; max-height: calc(100vh - 48px);
+    }
+    .modal.wide { width: min(720px, 100%); }
+    .modal header, .modal footer { padding: 14px 18px; }
+    .modal header {
+      border-bottom: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: flex-start;
+    }
+    .modal header h2 { font-size: 15px; font-weight: 600; }
+    .modal header p { margin-top: 4px; color: #8c8c8c; font-size: 12px; line-height: 1.5; }
+    .modal .bd { padding: 16px 18px; overflow: auto; }
+    .modal footer {
+      border-top: 1px solid #f0f0f0; display: flex; justify-content: flex-end; gap: 8px;
+    }
+    .xbtn { border: 0; background: transparent; font-size: 18px; color: #8c8c8c; cursor: pointer; line-height: 1; }
+    .form-row { margin-bottom: 14px; }
+    .form-row > label { display: block; margin-bottom: 6px; color: #595959; font-size: 12px; }
+    .form-row label .req { color: #ff4d4f; margin-right: 2px; }
+    .form-row input[type="text"], .form-row select, .form-row textarea {
+      width: 100%; border: 1px solid #d9d9d9; border-radius: 2px; padding: 6px 10px; font-size: 13px; outline: none;
+    }
+    .form-row textarea { min-height: 72px; resize: vertical; }
+    .form-row input:focus, .form-row select:focus, .form-row textarea:focus { border-color: #1677ff; }
+    .radio-group {
+      display: flex; flex-direction: column; gap: 0;
+      border: 1px solid #f0f0f0; border-radius: 4px; overflow: hidden;
+    }
+    .radio-group label {
+      display: flex; align-items: flex-start; gap: 8px; margin: 0 0 0; cursor: pointer;
+      color: #333; padding: 10px 12px; border-bottom: 1px solid #f0f0f0; line-height: 1.5;
+      font-size: 13px;
+    }
+    .radio-group label:last-child { border-bottom: 0; }
+    .radio-group label:hover { background: #fafafa; }
+    .radio-group label:has(input:checked) { background: #e6f4ff; }
+    .radio-group input[type="radio"] {
+      width: 14px; height: 14px; margin: 3px 0 0; padding: 0; border: 0;
+      flex-shrink: 0; accent-color: #1677ff;
+    }
+    .radio-group .opt-title { font-size: 13px; color: #262626; }
+    .radio-group .opt-desc { display: block; margin-top: 2px; font-size: 12px; color: #8c8c8c; }
+    .info-box {
+      background: #fafafa; border: 1px solid #f0f0f0; border-radius: 4px;
+      padding: 10px 12px; font-size: 12px; line-height: 1.7; color: #595959; margin-bottom: 12px;
+    }
+    .toast {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 200;
+      display: none; background: #fff; box-shadow: 0 4px 12px rgba(0,0,0,.15);
+      padding: 10px 16px; border-radius: 4px; font-size: 13px; max-width: 640px; line-height: 1.5;
+    }
+    .toast.show { display: block; }
+    .toast.ok { border-left: 3px solid #52c41a; }
+    .toast.err { border-left: 3px solid #ff4d4f; }
+    .legend {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px 16px;
+      font-size: 12px; color: #595959; line-height: 1.5;
+    }
+    .legend b { color: #262626; }
+  </style>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="sidebar-logo">关联交易管理</div>
+    <div class="menu-parent">发票模块 <span class="arrow">▾</span></div>
+    <div class="menu-sub">
+      <div class="menu-item active">发票列表</div>
+    </div>
+  </aside>
+  <div class="main">
+    <div class="topbar">
+      <div class="tab-item">发票列表</div>
+      <div><span class="user-badge">叶倩 / 李爽 · 原型演示</span></div>
+    </div>
+    <div class="content">
+      <div class="proto-banner">
+        <div>
+          <strong>原型范围：</strong>购销 / 购销+金蝶手工凭证 · 备注「线下开票 / 无需开票」及逆向 · 合并蓝票「取消合并」。<br />
+          样例数据覆盖：待开票、开票失败、无需本系统开票（有/无发票号）、合并失败可取消、合并已红冲可取消、未红冲不可取消、已拆分不可取消、源票被合并。取消合并后源票回合并前状态。
+        </div>
+      </div>
+      <div class="scene-bar" id="sceneBar"></div>
+      <div class="filter-card">
+        <div class="filter-grid">
+          <div class="filter-item"><input value="202612 - 202612" readonly /></div>
+          <div class="filter-item">
+            <select id="fClassify">
+              <option value="">数据来源（全部）</option>
+              <option>购销类关联交易</option>
+              <option>购销类关联交易+金蝶手工凭证</option>
+            </select>
+          </div>
+          <div class="filter-item">
+            <select id="fStatus">
+              <option value="">发票状态（全部）</option>
+              <option>待开票</option>
+              <option>开票失败</option>
+              <option>开票中</option>
+              <option>开票完成</option>
+              <option>无需本系统开票</option>
+              <option>被合并</option>
+              <option>合并取消</option>
+            </select>
+          </div>
+          <div class="filter-item"><input placeholder="销售方主体" /></div>
+          <div class="filter-item"><input placeholder="购买方主体" /></div>
+          <div class="filter-item"><input placeholder="发票号码" id="fInvoiceNo" /></div>
+        </div>
+        <div class="filter-footer">
+          <button class="btn btn-primary" onclick="applyFilter()">查询</button>
+          <button class="btn btn-default" onclick="resetFilter()">重置</button>
+          <button class="btn btn-default" onclick="openLegend()">样例说明</button>
+        </div>
+      </div>
+      <div class="toolbar">
+        <button class="btn btn-default">批量开票</button>
+        <button class="btn btn-default">合并开票</button>
+        <button class="btn btn-default">明细导出</button>
+        <span class="hint">操作列：备注（线下开票/无需开票）· 取消合并（仅合并蓝票）</span>
+      </div>
+      <div class="table-wrap">
+        <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th><input type="checkbox" /></th>
+                <th>场景</th>
+                <th>ID</th>
+                <th>账期</th>
+                <th>数据来源</th>
+                <th>事业线</th>
+                <th>销售方</th>
+                <th>购买方</th>
+                <th>含税金额</th>
+                <th>发票状态</th>
+                <th>红冲状态</th>
+                <th>发票号码</th>
+                <th>票据类别</th>
+                <th>备注</th>
+                <th class="sticky-right">操作</th>
+              </tr>
+            </thead>
+            <tbody id="tbody"></tbody>
+          </table>
+        </div>
+        <div class="pagination">
+          <span id="totalText">共 0 条</span>
+          <span>每页 20 条 · 1/1</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 备注弹窗 -->
+  <div class="mask" id="remarkMask">
+    <div class="modal">
+      <header>
+        <div>
+          <h2>备注</h2>
+          <p id="remarkSub">购销发票 · 线下开票 / 无需开票 / 逆向</p>
+        </div>
+        <button class="xbtn" onclick="closeRemark()">×</button>
+      </header>
+      <div class="bd">
+        <div class="info-box" id="remarkInfo"></div>
+        <div class="form-row">
+          <label>操作类型</label>
+          <div class="radio-group" id="actionRadios"></div>
+        </div>
+        <div class="form-row" id="invoiceNoRow" style="display:none;">
+          <label><span class="req">*</span>发票号</label>
+          <input id="invoiceNoInput" type="text" placeholder="线下开票时必填" />
+        </div>
+        <div class="form-row">
+          <label>备注</label>
+          <textarea id="remarkInput" placeholder="最多 1000 字"></textarea>
+        </div>
+      </div>
+      <footer>
+        <button class="btn btn-default" onclick="closeRemark()">取消</button>
+        <button class="btn btn-primary" onclick="saveRemark()">保存</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- 取消合并确认 -->
+  <div class="mask" id="unmergeMask">
+    <div class="modal wide">
+      <header>
+        <div>
+          <h2>取消合并</h2>
+          <p>合并票将留档只读，状态变为「合并取消」；源票恢复为合并前状态（待开票或开票失败），可再开票 / 再合并。</p>
+        </div>
+        <button class="xbtn" onclick="closeUnmerge()">×</button>
+      </header>
+      <div class="bd">
+        <div class="info-box" id="unmergeInfo"></div>
+        <table style="width:100%; min-width:0;">
+          <thead>
+            <tr><th>源票 ID</th><th>销售方</th><th>购买方</th><th>含税金额</th><th>当前状态</th></tr>
+          </thead>
+          <tbody id="unmergeSources"></tbody>
+        </table>
+      </div>
+      <footer>
+        <button class="btn btn-default" onclick="closeUnmerge()">取消</button>
+        <button class="btn btn-primary" onclick="confirmUnmerge()">确认取消合并</button>
+      </footer>
+    </div>
+  </div>
+
+  <!-- 样例说明 -->
+  <div class="mask" id="legendMask">
+    <div class="modal wide">
+      <header>
+        <div>
+          <h2>样例数据说明</h2>
+          <p>对应 PRD 各场景；点击上方场景芯片可快速筛选。</p>
+        </div>
+        <button class="xbtn" onclick="closeLegend()">×</button>
+      </header>
+      <div class="bd">
+        <div class="legend" id="legendBody"></div>
+      </div>
+      <footer>
+        <button class="btn btn-primary" onclick="closeLegend()">知道了</button>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const STATUS = {
+      PENDING: { text: '待开票', cls: 'tag-pending' },
+      FAILED: { text: '开票失败', cls: 'tag-fail' },
+      IN_PROGRESS: { text: '开票中', cls: 'tag-processing' },
+      COMPLETED: { text: '开票完成', cls: 'tag-success' },
+      NO_NEED_INVOICE: { text: '无需开票', cls: 'tag-noneed' },
+      NO_NEED_SYSTEM_INVOICE: { text: '无需本系统开票', cls: 'tag-nosys' },
+      MERGED: { text: '被合并', cls: 'tag-merged' },
+      MERGE_CANCELLED: { text: '合并取消', cls: 'tag-cancel' },
+    };
+    const RED = {
+      PENDING: '未红冲',
+      RED_FLUSH_SUCCESS: '红冲成功',
+      IN_PROGRESS: '红冲中',
+    };
+    const CAT = {
+      BLUE: '蓝票',
+      MERGED_BLUE: '合并蓝票',
+      MERGED_REOPENED_BLUE: '合并重开蓝票',
+    };
+
+    /** prevStatus: 标记前状态，用于逆向回退 */
+    let rows = [
+      {
+        id: 20261200001001, scene: 'A1 待开票-可线下/无需', sceneKey: 'A1',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
+        amount: '12860.00', status: 'PENDING', red: 'PENDING', invoiceNo: '',
+        category: 'BLUE', remark: '', prevStatus: null, mergeId: 0, sourceIds: [],
+        split: false, reMerged: false, tip: '准入：可点备注做线下开票或无需开票',
+      },
+      {
+        id: 20261200001002, scene: 'A2 开票失败-可操作', sceneKey: 'A2',
+        classify: '购销类关联交易', line: '图书教材',
+        seller: '北京学而思教育科技有限公司', buyer: '北京新唐思创教育科技有限公司',
+        amount: '3560.50', status: 'FAILED', red: 'PENDING', invoiceNo: '',
+        category: 'BLUE', remark: '中台返回超时', prevStatus: null, mergeId: 0, sourceIds: [],
+        split: false, reMerged: false, tip: '逆向时应回「开票失败」',
+      },
+      {
+        id: 20261200001003, scene: 'A3 组合票-待开票', sceneKey: 'A3',
+        classify: '购销类关联交易+金蝶手工凭证', line: '文化周边',
+        seller: '欣欣相融教育科技（北京）有限公司', buyer: '北京全场景互联网科技有限公司',
+        amount: '9200.00', status: 'PENDING', red: 'PENDING', invoiceNo: '',
+        category: 'BLUE', remark: '', prevStatus: null, mergeId: 0, sourceIds: [],
+        split: false, reMerged: false, tip: '购销+金蝶手工凭证组合，同样支持',
+      },
+      {
+        id: 20261200001004, scene: 'A4 已线下开票', sceneKey: 'A4',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
+        amount: '4800.00', status: 'NO_NEED_SYSTEM_INVOICE', red: 'PENDING',
+        invoiceNo: '25442000000012345678', category: 'BLUE',
+        remark: '线下已开具专票', prevStatus: 'PENDING', markType: 'offline', mergeId: 0, sourceIds: [],
+        split: false, reMerged: false, tip: '状态=无需本系统开票，有发票号；可逆向回待开票',
+      },
+      {
+        id: 20261200001005, scene: 'A5 无需开票', sceneKey: 'A5',
+        classify: '购销类关联交易', line: '图书教材',
+        seller: '北京学而思教育科技有限公司', buyer: '北京新唐思创教育科技有限公司',
+        amount: '1280.00', status: 'NO_NEED_SYSTEM_INVOICE', red: 'PENDING', invoiceNo: '',
+        category: 'BLUE', remark: '业务确认本月不开', prevStatus: 'FAILED', markType: 'noneed', mergeId: 0, sourceIds: [],
+        split: false, reMerged: false, tip: '状态同为无需本系统开票，不记发票号；逆向回开票失败',
+      },
+      {
+        id: 20261200001006, scene: 'A6 开票中-不可标', sceneKey: 'A6',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
+        amount: '2100.00', status: 'IN_PROGRESS', red: 'PENDING', invoiceNo: '',
+        category: 'BLUE', remark: '', prevStatus: null, mergeId: 0, sourceIds: [],
+        split: false, reMerged: false, tip: '非待开票/开票失败，备注里不能标',
+      },
+      {
+        id: 20261200002001, scene: 'B1 合并失败-可取消', sceneKey: 'B1',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
+        amount: '1500.00', status: 'FAILED', red: 'PENDING', invoiceNo: '',
+        category: 'MERGED_BLUE', remark: '合并推送失败', prevStatus: null,
+        mergeId: 0, sourceIds: [20261200002011, 20261200002012],
+        split: false, reMerged: false, tip: '场景 B：开票失败 → 可取消合并',
+      },
+      {
+        id: 20261200002011, scene: 'B1 源票(+)', sceneKey: 'B1',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
+        amount: '5000.00', status: 'MERGED', red: 'PENDING', invoiceNo: '',
+        category: 'BLUE', remark: '', prevStatus: 'PENDING', mergeId: 20261200002001, sourceIds: [],
+        split: false, reMerged: false, tip: '被合并源票（正数）；合并前待开票，取消后回待开票',
+      },
+      {
+        id: 20261200002012, scene: 'B1 源票(-)', sceneKey: 'B1',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
+        amount: '-3500.00', status: 'MERGED', red: 'PENDING', invoiceNo: '',
+        category: 'BLUE', remark: '', prevStatus: 'FAILED', mergeId: 20261200002001, sourceIds: [],
+        split: false, reMerged: false, tip: '被合并源票（负数）；合并前开票失败，取消后回开票失败',
+      },
+      {
+        id: 20261200003001, scene: 'B2 已红冲-可取消', sceneKey: 'B2',
+        classify: '购销类关联交易', line: '图书教材',
+        seller: '欣欣相融教育科技（北京）有限公司', buyer: '北京全场景互联网科技有限公司',
+        amount: '800.00', status: 'COMPLETED', red: 'RED_FLUSH_SUCCESS',
+        invoiceNo: '25442000000087654321', category: 'MERGED_BLUE', remark: '',
+        prevStatus: null, mergeId: 0, sourceIds: [20261200003011, 20261200003012],
+        split: false, reMerged: false, tip: '场景 A：开完且红冲成功 → 可取消',
+      },
+      {
+        id: 20261200003011, scene: 'B2 源票(+)', sceneKey: 'B2',
+        classify: '购销类关联交易', line: '图书教材',
+        seller: '欣欣相融教育科技（北京）有限公司', buyer: '北京全场景互联网科技有限公司',
+        amount: '3000.00', status: 'MERGED', red: 'PENDING', invoiceNo: '',
+        category: 'BLUE', remark: '', prevStatus: 'PENDING', mergeId: 20261200003001, sourceIds: [],
+        split: false, reMerged: false, tip: '合并前待开票，红冲后取消合并回待开票',
+      },
+      {
+        id: 20261200003012, scene: 'B2 源票(-)', sceneKey: 'B2',
+        classify: '购销类关联交易', line: '图书教材',
+        seller: '欣欣相融教育科技（北京）有限公司', buyer: '北京全场景互联网科技有限公司',
+        amount: '-2200.00', status: 'MERGED', red: 'PENDING', invoiceNo: '',
+        category: 'BLUE', remark: '', prevStatus: 'FAILED', mergeId: 20261200003001, sourceIds: [],
+        split: false, reMerged: false, tip: '合并前开票失败，红冲后取消合并回开票失败',
+      },
+      {
+        id: 20261200004001, scene: 'B3 未红冲-不可取消', sceneKey: 'B3',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京新唐思创教育科技有限公司',
+        amount: '600.00', status: 'COMPLETED', red: 'PENDING',
+        invoiceNo: '25442000000011223344', category: 'MERGED_BLUE', remark: '',
+        prevStatus: null, mergeId: 0, sourceIds: [20261200004011],
+        split: false, reMerged: false, tip: '已开完但未红冲 → 取消合并应拦截',
+      },
+      {
+        id: 20261200005001, scene: 'B4 已拆分-不可取消', sceneKey: 'B4',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
+        amount: '900.00', status: 'FAILED', red: 'PENDING', invoiceNo: '',
+        category: 'MERGED_BLUE', remark: '', prevStatus: null, mergeId: 0,
+        sourceIds: [20261200005011], split: true, reMerged: false,
+        tip: '存在拆分 → 不可取消合并',
+      },
+      {
+        id: 20261200006001, scene: 'B5 已再合并-不可取消', sceneKey: 'B5',
+        classify: '购销类关联交易', line: '图书教材',
+        seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
+        amount: '700.00', status: 'FAILED', red: 'PENDING', invoiceNo: '',
+        category: 'MERGED_BLUE', remark: '历史合并票', prevStatus: null, mergeId: 0,
+        sourceIds: [20261200006011], split: false, reMerged: true,
+        tip: '源票已被再次合并 → 不可取消',
+      },
+      {
+        id: 20261200007001, scene: 'B6 合并取消留档', sceneKey: 'B6',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
+        amount: '400.00', status: 'MERGE_CANCELLED', red: 'RED_FLUSH_SUCCESS',
+        invoiceNo: '25442000000055667788', category: 'MERGED_BLUE', remark: '已取消合并留档',
+        prevStatus: null, mergeId: 0, sourceIds: [], split: false, reMerged: false,
+        tip: '只读留档，不再操作',
+      },
+    ];
+
+    const SCENES = [
+      { key: '', label: '全部样例' },
+      { key: 'A1', label: '待开票可标' },
+      { key: 'A2', label: '失败可标/逆向回失败' },
+      { key: 'A3', label: '组合票' },
+      { key: 'A4', label: '无需本系统开票' },
+      { key: 'A5', label: '无需开票' },
+      { key: 'A6', label: '开票中不可标' },
+      { key: 'B1', label: '合并失败可取消' },
+      { key: 'B2', label: '已红冲可取消' },
+      { key: 'B3', label: '未红冲不可取消' },
+      { key: 'B4', label: '已拆分不可取消' },
+      { key: 'B5', label: '再合并不可取消' },
+      { key: 'B6', label: '合并取消留档' },
+    ];
+
+    let filterScene = '';
+    let currentId = null;
+    let unmergeId = null;
+
+    function toast(msg, ok = true) {
+      const el = document.getElementById('toast');
+      el.className = 'toast show ' + (ok ? 'ok' : 'err');
+      el.textContent = msg;
+      clearTimeout(toast._t);
+      toast._t = setTimeout(() => el.classList.remove('show'), 2800);
+    }
+
+    function isGx(row) {
+      return row.classify === '购销类关联交易' || row.classify === '购销类关联交易+金蝶手工凭证';
+    }
+
+    function canMark(row) {
+      return isGx(row) && (row.status === 'PENDING' || row.status === 'FAILED');
+    }
+
+    function canReverseOffline(row) {
+      return isGx(row) && row.status === 'NO_NEED_SYSTEM_INVOICE' && !!row.invoiceNo;
+    }
+
+    function canReverseNoneed(row) {
+      return isGx(row) && row.status === 'NO_NEED_SYSTEM_INVOICE' && !row.invoiceNo && !!row.prevStatus;
+    }
+
+    function isMergedBlue(row) {
+      return row.category === 'MERGED_BLUE' || row.category === 'MERGED_REOPENED_BLUE';
+    }
+
+    function canUnmerge(row) {
+      if (!isMergedBlue(row) || row.status === 'MERGE_CANCELLED') return { ok: false, reason: '非可取消合并票' };
+      if (row.split) return { ok: false, reason: '存在拆分记录，无法取消合并' };
+      if (row.reMerged) return { ok: false, reason: '源票已再次合并，无法取消合并' };
+      if (row.status === 'FAILED') return { ok: true, reason: '' };
+      if (row.status === 'COMPLETED' && row.red === 'RED_FLUSH_SUCCESS') return { ok: true, reason: '' };
+      if (row.status === 'COMPLETED') return { ok: false, reason: '合并蓝票须红冲完成后才能取消合并' };
+      return { ok: false, reason: '当前状态不允许取消合并' };
+    }
+
+    function statusTag(code) {
+      const s = STATUS[code] || { text: code, cls: 'tag-gray' };
+      return `<span class="tag ${s.cls}">${s.text}</span>`;
+    }
+
+    function renderScenes() {
+      document.getElementById('sceneBar').innerHTML = SCENES.map(s =>
+        `<button class="scene-chip ${filterScene === s.key ? 'on' : ''}" onclick="setScene('${s.key}')">${s.label}</button>`
+      ).join('');
+    }
+
+    function setScene(key) {
+      filterScene = key;
+      renderScenes();
+      renderTable();
+    }
+
+    function filteredRows() {
+      const classify = document.getElementById('fClassify').value;
+      const statusText = document.getElementById('fStatus').value;
+      const no = document.getElementById('fInvoiceNo').value.trim();
+      return rows.filter(r => {
+        if (filterScene && r.sceneKey !== filterScene) return false;
+        if (classify && r.classify !== classify) return false;
+        if (statusText && (STATUS[r.status]?.text !== statusText)) return false;
+        if (no && !(r.invoiceNo || '').includes(no)) return false;
+        return true;
+      });
+    }
+
+    function renderTable() {
+      const list = filteredRows();
+      document.getElementById('totalText').textContent = `共 ${list.length} 条`;
+      document.getElementById('tbody').innerHTML = list.map(r => {
+        const amtCls = String(r.amount).startsWith('-') ? 'amount neg' : 'amount';
+        const un = canUnmerge(r);
+        const showUnmerge = isMergedBlue(r) && r.status !== 'MERGE_CANCELLED';
+        const ops = [];
+        ops.push(`<button class="btn-link" onclick="openRemark(${r.id})">备注</button>`);
+        if (showUnmerge) {
+          ops.push(`<button class="btn-link danger" ${un.ok ? '' : 'disabled'} title="${un.reason || '取消合并'}" onclick="openUnmerge(${r.id})">取消合并</button>`);
+        }
+        return `<tr>
+          <td><input type="checkbox" /></td>
+          <td><div>${r.scene}</div><div class="scene-tip">${r.tip || ''}</div></td>
+          <td><span class="mono">${r.id}</span></td>
+          <td>202612</td>
+          <td>${r.classify}</td>
+          <td>${r.line}</td>
+          <td title="${r.seller}">${r.seller}</td>
+          <td title="${r.buyer}">${r.buyer}</td>
+          <td class="${amtCls}">${r.amount}</td>
+          <td>${statusTag(r.status)}</td>
+          <td>${RED[r.red] || r.red}</td>
+          <td class="mono">${r.invoiceNo || '—'}</td>
+          <td>${CAT[r.category] || r.category}</td>
+          <td title="${r.remark || ''}">${r.remark || '—'}</td>
+          <td class="sticky-right">${ops.join(' ')}</td>
+        </tr>`;
+      }).join('');
+    }
+
+    function getRow(id) { return rows.find(r => r.id === id); }
+
+    function openRemark(id) {
+      const r = getRow(id);
+      if (!r) return;
+      currentId = id;
+      document.getElementById('remarkSub').textContent = `${r.classify} · ID ${r.id}`;
+      document.getElementById('remarkInfo').innerHTML =
+        `当前状态：<b>${STATUS[r.status]?.text || r.status}</b>` +
+        (r.prevStatus ? ` · 标记前状态：<b>${STATUS[r.prevStatus]?.text}</b>` : '') +
+        ` · 发票号：<b>${r.invoiceNo || '无'}</b>`;
+      document.getElementById('remarkInput').value = r.remark || '';
+      document.getElementById('invoiceNoInput').value = r.invoiceNo || '';
+
+      const actions = [];
+      if (canMark(r)) {
+        actions.push(['offline', '线下开票', '登记发票号，状态改为「无需本系统开票」']);
+        actions.push(['noneed', '无需开票', '不登记发票号，状态改为「无需本系统开票」']);
+      }
+      if (canReverseOffline(r)) actions.push(['rev_offline', '取消线下开票', '清空发票号，状态回操作前']);
+      if (canReverseNoneed(r)) actions.push(['rev_noneed', '取消无需开票', '状态回操作前']);
+      actions.push(['remark_only', '仅修改备注', '不变更发票状态与发票号']);
+
+      if (!actions.length) {
+        toast('当前状态不支持备注扩展操作', false);
+        return;
+      }
+
+      document.getElementById('actionRadios').innerHTML = actions.map((a, i) =>
+        `<label>
+          <input type="radio" name="act" value="${a[0]}" ${i === 0 ? 'checked' : ''} onchange="toggleInvoiceNo()" />
+          <span><span class="opt-title">${a[1]}</span><span class="opt-desc">${a[2]}</span></span>
+        </label>`
+      ).join('');
+      toggleInvoiceNo();
+      document.getElementById('remarkMask').classList.add('show');
+    }
+
+    function toggleInvoiceNo() {
+      const act = document.querySelector('input[name="act"]:checked')?.value;
+      document.getElementById('invoiceNoRow').style.display = act === 'offline' ? 'block' : 'none';
+    }
+
+    function closeRemark() {
+      document.getElementById('remarkMask').classList.remove('show');
+      currentId = null;
+    }
+
+    function saveRemark() {
+      const r = getRow(currentId);
+      if (!r) return;
+      const act = document.querySelector('input[name="act"]:checked')?.value;
+      const remark = document.getElementById('remarkInput').value.trim();
+      const no = document.getElementById('invoiceNoInput').value.trim();
+
+      if (act === 'offline') {
+        if (!canMark(r)) return toast('当前状态不允许线下开票', false);
+        if (!no) return toast('请填写发票号', false);
+        r.prevStatus = r.status;
+        r.status = 'NO_NEED_SYSTEM_INVOICE';
+        r.invoiceNo = no;
+        r.markType = 'offline';
+        r.remark = remark || '线下开票';
+        toast('已标记为「无需本系统开票」');
+      } else if (act === 'noneed') {
+        if (!canMark(r)) return toast('当前状态不允许标记无需开票', false);
+        r.prevStatus = r.status;
+        r.status = 'NO_NEED_SYSTEM_INVOICE';
+        r.invoiceNo = '';
+        r.markType = 'noneed';
+        r.remark = remark || '无需开票';
+        toast('已标记为「无需本系统开票」');
+      } else if (act === 'rev_offline') {
+        if (!canReverseOffline(r)) return toast('当前不可取消线下开票', false);
+        r.status = r.prevStatus || 'PENDING';
+        r.invoiceNo = '';
+        r.remark = remark;
+        r.prevStatus = null;
+        r.markType = null;
+        toast(`已逆向，状态回「${STATUS[r.status].text}」`);
+      } else if (act === 'rev_noneed') {
+        if (!canReverseNoneed(r)) return toast('当前不可取消无需开票', false);
+        r.status = r.prevStatus || 'PENDING';
+        r.remark = remark;
+        r.prevStatus = null;
+        r.markType = null;
+        toast(`已逆向，状态回「${STATUS[r.status].text}」`);
+      } else {
+        r.remark = remark;
+        toast('备注已保存');
+      }
+      closeRemark();
+      renderTable();
+    }
+
+    function openUnmerge(id) {
+      const r = getRow(id);
+      if (!r) return;
+      const check = canUnmerge(r);
+      if (!check.ok) return toast(check.reason, false);
+      unmergeId = id;
+      const sources = rows.filter(x => r.sourceIds.includes(x.id));
+      document.getElementById('unmergeInfo').innerHTML =
+        `合并票 <b>${r.id}</b> · 状态 <b>${STATUS[r.status].text}</b> · 红冲 <b>${RED[r.red]}</b><br/>` +
+        `取消后：合并票 →「合并取消」留档只读；源票恢复合并前状态，清空 merge_id。`;
+      document.getElementById('unmergeSources').innerHTML = sources.map(s =>
+        `<tr>
+          <td class="mono">${s.id}</td>
+          <td>${s.seller}</td>
+          <td>${s.buyer}</td>
+          <td class="amount ${String(s.amount).startsWith('-') ? 'neg' : ''}">${s.amount}</td>
+          <td>${statusTag(s.status)}${s.prevStatus ? ` · 合并前 ${STATUS[s.prevStatus]?.text || s.prevStatus}` : ''}</td>
+        </tr>`
+      ).join('') || '<tr><td colspan="5">无源票样例</td></tr>';
+      document.getElementById('unmergeMask').classList.add('show');
+    }
+
+    function closeUnmerge() {
+      document.getElementById('unmergeMask').classList.remove('show');
+      unmergeId = null;
+    }
+
+    function confirmUnmerge() {
+      const r = getRow(unmergeId);
+      if (!r) return;
+      const check = canUnmerge(r);
+      if (!check.ok) return toast(check.reason, false);
+      r.status = 'MERGE_CANCELLED';
+      r.remark = (r.remark ? r.remark + '；' : '') + '取消合并留档';
+      rows.forEach(s => {
+        if (r.sourceIds.includes(s.id)) {
+          s.status = s.prevStatus || 'PENDING';
+          s.mergeId = 0;
+          s.tip = `已从合并中恢复为「${STATUS[s.status].text}」，可再开票/再合并`;
+        }
+      });
+      toast('取消合并成功：合并票已留档为「合并取消」，源票已恢复合并前状态');
+      closeUnmerge();
+      renderTable();
+    }
+
+    function applyFilter() { renderTable(); }
+    function resetFilter() {
+      document.getElementById('fClassify').value = '';
+      document.getElementById('fStatus').value = '';
+      document.getElementById('fInvoiceNo').value = '';
+      filterScene = '';
+      renderScenes();
+      renderTable();
+    }
+
+    function openLegend() {
+      document.getElementById('legendBody').innerHTML = SCENES.filter(s => s.key).map(s => {
+        const sample = rows.find(r => r.sceneKey === s.key && !String(r.scene).includes('源票'));
+        return `<div><b>${s.label}</b><br/>${sample?.tip || sample?.scene || ''}</div>`;
+      }).join('');
+      document.getElementById('legendMask').classList.add('show');
+    }
+    function closeLegend() { document.getElementById('legendMask').classList.remove('show'); }
+
+    renderScenes();
+    renderTable();
+  </script>
+</body>
+</html>
