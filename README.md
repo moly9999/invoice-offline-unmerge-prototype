@@ -1,5 +1,9 @@
 # 发票模块：线下开票 / 无需开票 / 取消合并 · 原型
 
+## 在线预览
+
+https://moly9999.github.io/invoice-offline-unmerge-prototype/
+
 ## 本地预览
 
 打开 `index.html` 即可（建议 Chrome）。

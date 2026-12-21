@@ -12,7 +12,7 @@
 - 日期：2026-12-21
 - 状态：待评审
 - 在线文档：https://s.tal.com/a/CHm381
-- 原型：`github-invoice-offline-unmerge-prototype/index.html`
+- 原型：https://moly9999.github.io/invoice-offline-unmerge-prototype/
 
 ## 2. 背景与问题
 
@@ -129,7 +129,7 @@
 
 ## 8. 需求原型
 
-原型地址：`github-invoice-offline-unmerge-prototype/index.html`  
+原型地址：https://moly9999.github.io/invoice-offline-unmerge-prototype/  
 对齐现网发票列表样式；含备注弹窗、取消合并弹窗及各场景样例。与本文不一致时以本文为准。
 
 ### 页面/入口清单
