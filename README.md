@@ -12,7 +12,8 @@ https://moly9999.github.io/invoice-offline-unmerge-prototype/
 
 - 发票列表（对齐现网侧栏 + 筛选 + 表格样式）
 - 备注弹窗：线下开票（记发票号 → 无需本系统开票）、无需开票、逆向回操作前状态
-- 合并蓝票「取消合并」：失败可取消、已红冲可取消；未红冲 / 已拆分 / 再合并拦截；取消后源票回合并前状态
+- 列表展示 GID。合并后源票 GID 与合并票相同
+- 合并蓝票「取消合并」：失败可取消、已红冲可取消；未红冲 / 已拆分 / 再合并拦截；取消后源票状态和 GID 回合并前，发票号码和开具日期清空
 - 顶部场景芯片：一键筛到各类样例
 
 ## 样例场景
@@ -25,4 +26,4 @@ https://moly9999.github.io/invoice-offline-unmerge-prototype/
 ## 配套
 
 - PRD：`../docs/发票模块-线下开票无需开票与取消合并-PRD.md`
-- 知音楼：https://s.tal.com/a/CHm381
+- 知音楼：https://s.tal.com/a/2zO2uB

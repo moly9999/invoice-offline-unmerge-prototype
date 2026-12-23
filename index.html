@@ -201,7 +201,7 @@
       <div class="proto-banner">
         <div>
           <strong>原型范围：</strong>购销 / 购销+金蝶手工凭证 · 备注「线下开票 / 无需开票」及逆向 · 合并蓝票「取消合并」。<br />
-          样例数据覆盖：待开票、开票失败、无需本系统开票（有/无发票号）、合并失败可取消、合并已红冲可取消、未红冲不可取消、已拆分不可取消、源票被合并。取消合并后源票回合并前状态。
+          样例数据覆盖：待开票、开票失败、无需本系统开票（有/无发票号）、合并失败可取消、合并已红冲可取消、未红冲不可取消、已拆分不可取消、源票被合并。合并后源票 GID 与合并票相同，并带上合并票的发票号码。取消合并后，源票 GID 和状态回到合并前，发票号码和开具日期清空。
         </div>
       </div>
       <div class="scene-bar" id="sceneBar"></div>
@@ -230,6 +230,7 @@
           <div class="filter-item"><input placeholder="销售方主体" /></div>
           <div class="filter-item"><input placeholder="购买方主体" /></div>
           <div class="filter-item"><input placeholder="发票号码" id="fInvoiceNo" /></div>
+          <div class="filter-item"><input placeholder="GID" id="fGid" /></div>
         </div>
         <div class="filter-footer">
           <button class="btn btn-primary" onclick="applyFilter()">查询</button>
@@ -251,6 +252,7 @@
                 <th><input type="checkbox" /></th>
                 <th>场景</th>
                 <th>ID</th>
+                <th>GID</th>
                 <th>账期</th>
                 <th>数据来源</th>
                 <th>事业线</th>
@@ -260,6 +262,7 @@
                 <th>发票状态</th>
                 <th>红冲状态</th>
                 <th>发票号码</th>
+                <th>开具日期</th>
                 <th>票据类别</th>
                 <th>备注</th>
                 <th class="sticky-right">操作</th>
@@ -314,7 +317,7 @@
       <header>
         <div>
           <h2>取消合并</h2>
-          <p>合并票将留档只读，状态变为「合并取消」；源票恢复为合并前状态（待开票或开票失败），可再开票 / 再合并。</p>
+          <p>合并票 GID 不变，状态变为「合并取消」并留档只读；源票状态和 GID 回到合并前，发票号码和开具日期清空，可再开票 / 再合并。</p>
         </div>
         <button class="xbtn" onclick="closeUnmerge()">×</button>
       </header>
@@ -322,7 +325,7 @@
         <div class="info-box" id="unmergeInfo"></div>
         <table style="width:100%; min-width:0;">
           <thead>
-            <tr><th>源票 ID</th><th>销售方</th><th>购买方</th><th>含税金额</th><th>当前状态</th></tr>
+            <tr><th>源票 ID</th><th>GID</th><th>销售方</th><th>购买方</th><th>含税金额</th><th>发票号码</th><th>当前状态</th></tr>
           </thead>
           <tbody id="unmergeSources"></tbody>
         </table>
@@ -377,142 +380,161 @@
       MERGED_REOPENED_BLUE: '合并重开蓝票',
     };
 
-    /** prevStatus: 标记前状态，用于逆向回退 */
+    /** prevStatus: 标记前状态；prevGid: 合并前 GID */
     let rows = [
       {
-        id: 20261200001001, scene: 'A1 待开票-可线下/无需', sceneKey: 'A1',
+        id: 20261200001001, gid: 20261200001001, scene: 'A1 待开票-可线下/无需', sceneKey: 'A1',
         classify: '购销类关联交易', line: '文化周边',
         seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
-        amount: '12860.00', status: 'PENDING', red: 'PENDING', invoiceNo: '',
-        category: 'BLUE', remark: '', prevStatus: null, mergeId: 0, sourceIds: [],
+        amount: '12860.00', status: 'PENDING', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'BLUE', remark: '', prevStatus: null, prevGid: null, mergeId: 0, sourceIds: [],
         split: false, reMerged: false, tip: '准入：可点备注做线下开票或无需开票',
       },
       {
-        id: 20261200001002, scene: 'A2 开票失败-可操作', sceneKey: 'A2',
+        id: 20261200001002, gid: 20261200001002, scene: 'A2 开票失败-可操作', sceneKey: 'A2',
         classify: '购销类关联交易', line: '图书教材',
         seller: '北京学而思教育科技有限公司', buyer: '北京新唐思创教育科技有限公司',
-        amount: '3560.50', status: 'FAILED', red: 'PENDING', invoiceNo: '',
-        category: 'BLUE', remark: '中台返回超时', prevStatus: null, mergeId: 0, sourceIds: [],
+        amount: '3560.50', status: 'FAILED', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'BLUE', remark: '中台返回超时', prevStatus: null, prevGid: null, mergeId: 0, sourceIds: [],
         split: false, reMerged: false, tip: '逆向时应回「开票失败」',
       },
       {
-        id: 20261200001003, scene: 'A3 组合票-待开票', sceneKey: 'A3',
+        id: 20261200001003, gid: 20261200001003, scene: 'A3 组合票-待开票', sceneKey: 'A3',
         classify: '购销类关联交易+金蝶手工凭证', line: '文化周边',
         seller: '欣欣相融教育科技（北京）有限公司', buyer: '北京全场景互联网科技有限公司',
-        amount: '9200.00', status: 'PENDING', red: 'PENDING', invoiceNo: '',
-        category: 'BLUE', remark: '', prevStatus: null, mergeId: 0, sourceIds: [],
+        amount: '9200.00', status: 'PENDING', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'BLUE', remark: '', prevStatus: null, prevGid: null, mergeId: 0, sourceIds: [],
         split: false, reMerged: false, tip: '购销+金蝶手工凭证组合，同样支持',
       },
       {
-        id: 20261200001004, scene: 'A4 已线下开票', sceneKey: 'A4',
+        id: 20261200001004, gid: 20261200001004, scene: 'A4 已线下开票', sceneKey: 'A4',
         classify: '购销类关联交易', line: '文化周边',
         seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
         amount: '4800.00', status: 'NO_NEED_SYSTEM_INVOICE', red: 'PENDING',
-        invoiceNo: '25442000000012345678', category: 'BLUE',
-        remark: '线下已开具专票', prevStatus: 'PENDING', markType: 'offline', mergeId: 0, sourceIds: [],
+        invoiceNo: '25442000000012345678', issueDate: '2026-12-10', category: 'BLUE',
+        remark: '线下已开具专票', prevStatus: 'PENDING', markType: 'offline', prevGid: null, mergeId: 0, sourceIds: [],
         split: false, reMerged: false, tip: '状态=无需本系统开票，有发票号；可逆向回待开票',
       },
       {
-        id: 20261200001005, scene: 'A5 无需开票', sceneKey: 'A5',
+        id: 20261200001005, gid: 20261200001005, scene: 'A5 无需开票', sceneKey: 'A5',
         classify: '购销类关联交易', line: '图书教材',
         seller: '北京学而思教育科技有限公司', buyer: '北京新唐思创教育科技有限公司',
-        amount: '1280.00', status: 'NO_NEED_SYSTEM_INVOICE', red: 'PENDING', invoiceNo: '',
-        category: 'BLUE', remark: '业务确认本月不开', prevStatus: 'FAILED', markType: 'noneed', mergeId: 0, sourceIds: [],
+        amount: '1280.00', status: 'NO_NEED_SYSTEM_INVOICE', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'BLUE', remark: '业务确认本月不开', prevStatus: 'FAILED', markType: 'noneed', prevGid: null, mergeId: 0, sourceIds: [],
         split: false, reMerged: false, tip: '状态同为无需本系统开票，不记发票号；逆向回开票失败',
       },
       {
-        id: 20261200001006, scene: 'A6 开票中-不可标', sceneKey: 'A6',
+        id: 20261200001006, gid: 20261200001006, scene: 'A6 开票中-不可标', sceneKey: 'A6',
         classify: '购销类关联交易', line: '文化周边',
         seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
-        amount: '2100.00', status: 'IN_PROGRESS', red: 'PENDING', invoiceNo: '',
-        category: 'BLUE', remark: '', prevStatus: null, mergeId: 0, sourceIds: [],
+        amount: '2100.00', status: 'IN_PROGRESS', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'BLUE', remark: '', prevStatus: null, prevGid: null, mergeId: 0, sourceIds: [],
         split: false, reMerged: false, tip: '非待开票/开票失败，备注里不能标',
       },
       {
-        id: 20261200002001, scene: 'B1 合并失败-可取消', sceneKey: 'B1',
+        id: 20261200002001, gid: 20261200002001, scene: 'B1 合并失败-可取消', sceneKey: 'B1',
         classify: '购销类关联交易', line: '文化周边',
         seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
-        amount: '1500.00', status: 'FAILED', red: 'PENDING', invoiceNo: '',
-        category: 'MERGED_BLUE', remark: '合并推送失败', prevStatus: null,
+        amount: '1500.00', status: 'FAILED', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'MERGED_BLUE', remark: '合并推送失败', prevStatus: null, prevGid: null,
         mergeId: 0, sourceIds: [20261200002011, 20261200002012],
-        split: false, reMerged: false, tip: '场景 B：开票失败 → 可取消合并',
+        split: false, reMerged: false, tip: '开票失败可取消。源票 GID 与这张合并票相同',
       },
       {
-        id: 20261200002011, scene: 'B1 源票(+)', sceneKey: 'B1',
+        id: 20261200002011, gid: 20261200002001, scene: 'B1 源票(+)', sceneKey: 'B1',
         classify: '购销类关联交易', line: '文化周边',
         seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
-        amount: '5000.00', status: 'MERGED', red: 'PENDING', invoiceNo: '',
-        category: 'BLUE', remark: '', prevStatus: 'PENDING', mergeId: 20261200002001, sourceIds: [],
-        split: false, reMerged: false, tip: '被合并源票（正数）；合并前待开票，取消后回待开票',
+        amount: '5000.00', status: 'MERGED', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'BLUE', remark: '', prevStatus: 'PENDING', prevGid: 20261200002011, mergeId: 20261200002001, sourceIds: [],
+        split: false, reMerged: false, tip: '被合并源票；GID 已改成合并票编号。取消后 GID 回 20261200002011',
       },
       {
-        id: 20261200002012, scene: 'B1 源票(-)', sceneKey: 'B1',
+        id: 20261200002012, gid: 20261200002001, scene: 'B1 源票(-)', sceneKey: 'B1',
         classify: '购销类关联交易', line: '文化周边',
         seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
-        amount: '-3500.00', status: 'MERGED', red: 'PENDING', invoiceNo: '',
-        category: 'BLUE', remark: '', prevStatus: 'FAILED', mergeId: 20261200002001, sourceIds: [],
-        split: false, reMerged: false, tip: '被合并源票（负数）；合并前开票失败，取消后回开票失败',
+        amount: '-3500.00', status: 'MERGED', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'BLUE', remark: '', prevStatus: 'FAILED', prevGid: 20261200002012, mergeId: 20261200002001, sourceIds: [],
+        split: false, reMerged: false, tip: '被合并源票；取消后状态回开票失败，GID 回 20261200002012',
       },
       {
-        id: 20261200003001, scene: 'B2 已红冲-可取消', sceneKey: 'B2',
+        id: 20261200003001, gid: 20261200003001, scene: 'B2 已红冲-可取消', sceneKey: 'B2',
         classify: '购销类关联交易', line: '图书教材',
         seller: '欣欣相融教育科技（北京）有限公司', buyer: '北京全场景互联网科技有限公司',
         amount: '800.00', status: 'COMPLETED', red: 'RED_FLUSH_SUCCESS',
-        invoiceNo: '25442000000087654321', category: 'MERGED_BLUE', remark: '',
-        prevStatus: null, mergeId: 0, sourceIds: [20261200003011, 20261200003012],
-        split: false, reMerged: false, tip: '场景 A：开完且红冲成功 → 可取消',
+        invoiceNo: '25442000000087654321', issueDate: '2026-12-14', category: 'MERGED_BLUE', remark: '',
+        prevStatus: null, prevGid: null, mergeId: 0, sourceIds: [20261200003011, 20261200003012],
+        split: false, reMerged: false, tip: '开完且红冲成功可取消。蓝票号留在这张合并票上',
       },
       {
-        id: 20261200003011, scene: 'B2 源票(+)', sceneKey: 'B2',
+        id: 20261200003011, gid: 20261200003001, scene: 'B2 源票(+)', sceneKey: 'B2',
         classify: '购销类关联交易', line: '图书教材',
         seller: '欣欣相融教育科技（北京）有限公司', buyer: '北京全场景互联网科技有限公司',
-        amount: '3000.00', status: 'MERGED', red: 'PENDING', invoiceNo: '',
-        category: 'BLUE', remark: '', prevStatus: 'PENDING', mergeId: 20261200003001, sourceIds: [],
-        split: false, reMerged: false, tip: '合并前待开票，红冲后取消合并回待开票',
+        amount: '3000.00', status: 'MERGED', red: 'PENDING',
+        invoiceNo: '25442000000087654321', issueDate: '2026-12-14',
+        category: 'BLUE', remark: '', prevStatus: 'PENDING', prevGid: 20261200003011, mergeId: 20261200003001, sourceIds: [],
+        split: false, reMerged: false, tip: '源票带着合并蓝票号。取消后清空发票号和开具日期，GID 回自己的编号',
       },
       {
-        id: 20261200003012, scene: 'B2 源票(-)', sceneKey: 'B2',
+        id: 20261200003012, gid: 20261200003001, scene: 'B2 源票(-)', sceneKey: 'B2',
         classify: '购销类关联交易', line: '图书教材',
         seller: '欣欣相融教育科技（北京）有限公司', buyer: '北京全场景互联网科技有限公司',
-        amount: '-2200.00', status: 'MERGED', red: 'PENDING', invoiceNo: '',
-        category: 'BLUE', remark: '', prevStatus: 'FAILED', mergeId: 20261200003001, sourceIds: [],
-        split: false, reMerged: false, tip: '合并前开票失败，红冲后取消合并回开票失败',
+        amount: '-2200.00', status: 'MERGED', red: 'PENDING',
+        invoiceNo: '25442000000087654321', issueDate: '2026-12-14',
+        category: 'BLUE', remark: '', prevStatus: 'FAILED', prevGid: 20261200003012, mergeId: 20261200003001, sourceIds: [],
+        split: false, reMerged: false, tip: '源票带着合并蓝票号。取消后回开票失败，GID 回自己的编号',
       },
       {
-        id: 20261200004001, scene: 'B3 未红冲-不可取消', sceneKey: 'B3',
+        id: 20261200004001, gid: 20261200004001, scene: 'B3 未红冲-不可取消', sceneKey: 'B3',
         classify: '购销类关联交易', line: '文化周边',
         seller: '北京学而思教育科技有限公司', buyer: '北京新唐思创教育科技有限公司',
         amount: '600.00', status: 'COMPLETED', red: 'PENDING',
-        invoiceNo: '25442000000011223344', category: 'MERGED_BLUE', remark: '',
-        prevStatus: null, mergeId: 0, sourceIds: [20261200004011],
-        split: false, reMerged: false, tip: '已开完但未红冲 → 取消合并应拦截',
+        invoiceNo: '25442000000011223344', issueDate: '2026-12-14', category: 'MERGED_BLUE', remark: '',
+        prevStatus: null, prevGid: null, mergeId: 0, sourceIds: [20261200004011],
+        split: false, reMerged: false, tip: '已开完但未红冲，取消合并应拦截。源票 GID 与合并票相同',
       },
       {
-        id: 20261200005001, scene: 'B4 已拆分-不可取消', sceneKey: 'B4',
+        id: 20261200004011, gid: 20261200004001, scene: 'B3 源票', sceneKey: 'B3',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京新唐思创教育科技有限公司',
+        amount: '600.00', status: 'MERGED', red: 'PENDING',
+        invoiceNo: '25442000000011223344', issueDate: '2026-12-14',
+        category: 'BLUE', remark: '', prevStatus: 'PENDING', prevGid: 20261200004011, mergeId: 20261200004001, sourceIds: [],
+        split: false, reMerged: false, tip: '未红冲时源票仍挂在合并票 GID 下，并显示合并蓝票号',
+      },
+      {
+        id: 20261200005001, gid: 20261200005001, scene: 'B4 已拆分-不可取消', sceneKey: 'B4',
         classify: '购销类关联交易', line: '文化周边',
         seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
-        amount: '900.00', status: 'FAILED', red: 'PENDING', invoiceNo: '',
-        category: 'MERGED_BLUE', remark: '', prevStatus: null, mergeId: 0,
+        amount: '900.00', status: 'FAILED', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'MERGED_BLUE', remark: '', prevStatus: null, prevGid: null, mergeId: 0,
         sourceIds: [20261200005011], split: true, reMerged: false,
         tip: '存在拆分 → 不可取消合并',
       },
       {
-        id: 20261200006001, scene: 'B5 已再合并-不可取消', sceneKey: 'B5',
+        id: 20261200006001, gid: 20261200006001, scene: 'B5 已再合并-不可取消', sceneKey: 'B5',
         classify: '购销类关联交易', line: '图书教材',
         seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
-        amount: '700.00', status: 'FAILED', red: 'PENDING', invoiceNo: '',
-        category: 'MERGED_BLUE', remark: '历史合并票', prevStatus: null, mergeId: 0,
+        amount: '700.00', status: 'FAILED', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'MERGED_BLUE', remark: '历史合并票', prevStatus: null, prevGid: null, mergeId: 0,
         sourceIds: [20261200006011], split: false, reMerged: true,
         tip: '源票已被再次合并 → 不可取消',
       },
       {
-        id: 20261200007001, scene: 'B6 合并取消留档', sceneKey: 'B6',
+        id: 20261200007001, gid: 20261200007001, scene: 'B6 合并取消留档', sceneKey: 'B6',
         classify: '购销类关联交易', line: '文化周边',
         seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
         amount: '400.00', status: 'MERGE_CANCELLED', red: 'RED_FLUSH_SUCCESS',
-        invoiceNo: '25442000000055667788', category: 'MERGED_BLUE', remark: '已取消合并留档',
-        prevStatus: null, mergeId: 0, sourceIds: [], split: false, reMerged: false,
-        tip: '只读留档，不再操作',
+        invoiceNo: '25442000000055667788', issueDate: '2026-12-08', category: 'MERGED_BLUE', remark: '已取消合并留档',
+        prevStatus: null, prevGid: null, mergeId: 0, sourceIds: [], split: false, reMerged: false,
+        tip: '只读留档。GID 仍是这张合并票自己的编号，蓝票号保留',
+      },
+      {
+        id: 20261200007011, gid: 20261200007011, scene: 'B6 已恢复源票', sceneKey: 'B6',
+        classify: '购销类关联交易', line: '文化周边',
+        seller: '北京学而思教育科技有限公司', buyer: '北京世纪好未来教育科技有限公司',
+        amount: '1800.00', status: 'PENDING', red: 'PENDING', invoiceNo: '', issueDate: '',
+        category: 'BLUE', remark: '', prevStatus: null, prevGid: null, mergeId: 0, sourceIds: [],
+        split: false, reMerged: false, tip: '取消合并后，源票 GID 已回到自己的编号，发票号码为空',
       },
     ];
 
@@ -595,13 +617,15 @@
       const classify = document.getElementById('fClassify').value;
       const statusText = document.getElementById('fStatus').value;
       const no = document.getElementById('fInvoiceNo').value.trim();
+      const gid = document.getElementById('fGid').value.trim();
       return rows.filter(r => {
         if (filterScene && r.sceneKey !== filterScene) return false;
         if (classify && r.classify !== classify) return false;
         if (statusText && (STATUS[r.status]?.text !== statusText)) return false;
         if (no && !(r.invoiceNo || '').includes(no)) return false;
+        if (gid && !String(r.gid || '').includes(gid)) return false;
         return true;
-      });
+      }).sort((a, b) => String(b.gid).localeCompare(String(a.gid)) || String(b.id).localeCompare(String(a.id)));
     }
 
     function renderTable() {
@@ -620,6 +644,7 @@
           <td><input type="checkbox" /></td>
           <td><div>${r.scene}</div><div class="scene-tip">${r.tip || ''}</div></td>
           <td><span class="mono">${r.id}</span></td>
+          <td><span class="mono">${r.gid}</span></td>
           <td>202612</td>
           <td>${r.classify}</td>
           <td>${r.line}</td>
@@ -629,6 +654,7 @@
           <td>${statusTag(r.status)}</td>
           <td>${RED[r.red] || r.red}</td>
           <td class="mono">${r.invoiceNo || '—'}</td>
+          <td>${r.issueDate || '—'}</td>
           <td>${CAT[r.category] || r.category}</td>
           <td title="${r.remark || ''}">${r.remark || '—'}</td>
           <td class="sticky-right">${ops.join(' ')}</td>
@@ -739,17 +765,19 @@
       unmergeId = id;
       const sources = rows.filter(x => r.sourceIds.includes(x.id));
       document.getElementById('unmergeInfo').innerHTML =
-        `合并票 <b>${r.id}</b> · 状态 <b>${STATUS[r.status].text}</b> · 红冲 <b>${RED[r.red]}</b><br/>` +
-        `取消后：合并票 →「合并取消」留档只读；源票恢复合并前状态，清空 merge_id。`;
+        `合并票 <b>${r.id}</b> · GID <b>${r.gid}</b> · 状态 <b>${STATUS[r.status].text}</b> · 红冲 <b>${RED[r.red]}</b><br/>` +
+        `取消后：合并票 GID 不变，状态改为「合并取消」并留档；源票状态和 GID 回到合并前，发票号码和开具日期清空。`;
       document.getElementById('unmergeSources').innerHTML = sources.map(s =>
         `<tr>
           <td class="mono">${s.id}</td>
+          <td class="mono">${s.gid}</td>
           <td>${s.seller}</td>
           <td>${s.buyer}</td>
           <td class="amount ${String(s.amount).startsWith('-') ? 'neg' : ''}">${s.amount}</td>
-          <td>${statusTag(s.status)}${s.prevStatus ? ` · 合并前 ${STATUS[s.prevStatus]?.text || s.prevStatus}` : ''}</td>
+          <td class="mono">${s.invoiceNo || '—'}</td>
+          <td>${statusTag(s.status)}${s.prevStatus ? ` · 合并前 ${STATUS[s.prevStatus]?.text || s.prevStatus}` : ''}${s.prevGid ? ` · 合并前 GID ${s.prevGid}` : ''}</td>
         </tr>`
-      ).join('') || '<tr><td colspan="5">无源票样例</td></tr>';
+      ).join('') || '<tr><td colspan="7">无源票样例</td></tr>';
       document.getElementById('unmergeMask').classList.add('show');
     }
 
@@ -768,11 +796,14 @@
       rows.forEach(s => {
         if (r.sourceIds.includes(s.id)) {
           s.status = s.prevStatus || 'PENDING';
+          s.gid = s.prevGid || s.id;
           s.mergeId = 0;
-          s.tip = `已从合并中恢复为「${STATUS[s.status].text}」，可再开票/再合并`;
+          s.invoiceNo = '';
+          s.issueDate = '';
+          s.tip = `已恢复为「${STATUS[s.status].text}」，GID 回到 ${s.gid}，发票号码已清空`;
         }
       });
-      toast('取消合并成功：合并票已留档为「合并取消」，源票已恢复合并前状态');
+      toast('取消合并成功：合并票 GID 不变并留档，源票 GID 和状态已回到合并前');
       closeUnmerge();
       renderTable();
     }
@@ -782,6 +813,7 @@
       document.getElementById('fClassify').value = '';
       document.getElementById('fStatus').value = '';
       document.getElementById('fInvoiceNo').value = '';
+      document.getElementById('fGid').value = '';
       filterScene = '';
       renderScenes();
       renderTable();
